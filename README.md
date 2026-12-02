@@ -17,7 +17,7 @@ One script, one tarball, one monochrome theme.
 - **Nothing you don't need.** No systemd, no display manager, no themes, no
   bling. If it isn't used daily, it isn't installed.
 - **One look.** Black `#000000`, warm off-white `#e8e6df`, 2px square borders,
-  zero gaps, DejaVu Sans Mono everywhere.
+  zero gaps, DejaVu Sans Mono everywhere, dark Capitaine cursor.
 
 ## The stack
 
@@ -32,6 +32,8 @@ One script, one tarball, one monochrome theme.
 | Screenshots     | grim + slurp + wl-copy |
 | Image viewer    | imv |
 | Video / audio   | mpv |
+| Text editor     | Mousepad |
+| Cursor theme    | Capitaine (dark) |
 | Archives        | 7zip |
 | Audio           | PipeWire + WirePlumber |
 | Brightness      | brightnessctl |
@@ -117,6 +119,11 @@ session.
 solid-black option. It applies live through `swaymsg` and rewrites the single
 `bg` line in the Sway config, so the choice persists. There is no desktop
 layer and no extra wallpaper daemon beyond `swaybg`.
+
+### Text, images and video
+
+Mousepad opens text files: plain text, Markdown, CSV, TSV and logs. Images go
+to imv, and video/audio to mpv. USB drives mount through gvfs/udisks2.
 
 ### Power and boot
 
@@ -226,7 +233,7 @@ Kept current as work lands.
 | Bluetooth — bluez service, waybar icon, fuzzel menu | 100% |
 | keyd — Chromebook top-row remap (brightness/volume/media) | 100% |
 | Image / video viewer — imv + mpv | 100% |
-| Text editor — not chosen yet (vim removed) | 0% |
+| Text editor — Mousepad, default for text files | 100% |
 | Installer image / ISO — researched, not built | 0% |
 
 ## Known quirks
@@ -237,8 +244,6 @@ Honest list, with detail in `NOTES.md`:
   SwayOSD was rejected as a Rust/GTK4 daemon on this hardware.
 - The Wi-Fi popup opens on click only; waybar custom modules have no hover
   event. The click that dismisses it is swallowed, like any popup menu.
-- There is no text editor installed right now. Config edits fall back to
-  BusyBox `vi`; a real editor will be picked later.
 - The bootstrap restores configs and packages, not personal data: Firefox
   profile, Wi-Fi passwords and the optional OpenCode binary are yours to bring
   back.

@@ -595,3 +595,35 @@ Fix: keep head 1..marker-1, fresh payload, ONE ARCHIVE, then the real tail
 - Backup: `~/opencode/build-backups/vim-removal-20261202-145450/`.
 - Payload unchanged: mimeapps.list is not part of the embedded tarball, so only
   the live file changed; the apk-list edit does not require a payload refresh.
+
+## Mousepad as text editor (Dec 2 2026)
+
+- Mousepad installed; set as default for `text/plain`, `text/markdown`,
+  `text/x-markdown`, `text/x-log`, `text/csv`, `text/tab-separated-values` via
+  `gio mime` into `~/.config/mimeapps.list`. Also removed the stale
+  markdown→firefox/test association that was overriding the default.
+- Added `mousepad` to the bootstrap apk list and a post-extract `gio mime` loop
+  so the defaults survive a restore (mimeapps.list itself is not in the tarball).
+  No payload refresh needed; the loop lives in the script tail after `ARCHIVE`.
+- README updated: stack row, "Text, images and video" section, roadmap is back
+  to 100% for the text editor. Backup:
+  `~/opencode/build-backups/mousepad-20261202-150202/`.
+
+## Capitaine cursor theme (Dec 2 2026)
+
+- Mint's default is Bibata-Modern-Classic, but the official release extracts to
+  ~27 MB. Chose Alpine's packaged `capitaine-cursors` instead: dark variant,
+  1.8 MB installed, macOS/Breeze-inspired. Visually comparable, far lighter.
+- Installed the apk contents into `~/.local/share/icons/capitaine-cursors-dark`
+  (no root needed) and set it everywhere:
+  - GTK3: `gtk-cursor-theme-name=capitaine-cursors-dark`, size 24
+  - Sway: `seat seat0 xcursor_theme capitaine-cursors-dark 24`
+  - `.profile`: `XCURSOR_THEME`/`XCURSOR_SIZE` for apps that read the env
+  - `~/.local/share/icons/default/index.theme` inherits the theme
+- Bootstrap: added `capitaine-cursors` to the apk list and the tail writes the
+  default index.theme. Live apply via `swaymsg seat seat0 xcursor_theme ...`
+  returned success.
+- Payload refreshed for gtk/sway/.profile. Backup:
+  `~/opencode/build-backups/capitaine-20261202-150645/`.
+- The user-local copy and system package may coexist after `apk add`; XDG
+  prefers the user copy, and the package covers fresh installs.

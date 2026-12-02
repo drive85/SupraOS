@@ -90,6 +90,8 @@ recent-files. Root-side state (Wi-Fi PSKs, hostname, timezone) is not captured.
   no GUI apk package manager exists in Alpine repos — don't look for one.
 - Lock screen is `~/.local/bin/supra-lock` (patched gtklock 4.0.0), Super+L.
   It needs the runtime package `linux-pam` (in the bootstrap apk list).
+- Text editor is mousepad, default for plain text, Markdown, CSV, TSV and logs
+  (`gio mime` loop in the bootstrap tail; mimeapps.list is not in the tarball).
 - Notifications are mako (Omarchy-style: black, 2px border, top-right);
   `notify-send` works, mako docs live in `~/.config/mako/config`.
 - Clipboard history is clipman watched by `wl-paste --watch clipman store`;
