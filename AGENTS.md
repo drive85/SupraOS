@@ -45,18 +45,35 @@ and `apk add` is idempotent. Do NOT run it on non-Alpine systems.
 ## Editing configs
 
 User-side configs live in `$HOME/.config/`: `sway/`, `waybar/`, `foot/`,
-`fuzzel/`, `pcmanfm/`, `libfm/`, `gtk-3.0/`, `xdg-desktop-portal/`,
+`fuzzel/`, `gtk-3.0/`, `gtklock/`, `xdg-desktop-portal/`,
 `environment.d/`, plus `~/.profile` (tty1 sway autostart) and
 `~/.local/share/applications/supra-*.desktop` (the fuzzel menu entries).
 
 If you change any of those, refresh the embedded tarball in the script or the
-change will be lost on the next restore:
+change will be lost on the next restore. Do it from `$HOME` (globs like
+`.local/bin/supra-*` expand in the CWD):
 
 ```sh
-# rebuild payload from the staged copy, then splice between the
-# "base64 -d << 'ARCHIVE'" and "ARCHIVE" markers in supra-bootstrap.sh
-tar -C <staging-dir> -czf - . | base64 > payload.b64
+tar -czf /tmp/payload.tgz -C ~ .profile .config/environment.d .config/foot \
+  .config/fuzzel .config/glib-2.0 .config/gtk-3.0 .config/gtklock .config/mako \
+  .config/sway .config/waybar .config/xdg-desktop-portal \
+  .config/opencode/opencode.jsonc .local/bin/supra-* \
+  .local/share/applications/*.desktop
+N=$(grep -n "base64 -d << 'ARCHIVE'" ~/SupraOS/supra-bootstrap.sh | cut -d: -f1)
+A=$(grep -n '^ARCHIVE$' ~/SupraOS/supra-bootstrap.sh | tail -1 | cut -d: -f1)
+{ head -n $((N-1)) ~/SupraOS/supra-bootstrap.sh
+  echo "base64 -d << 'ARCHIVE' | tar -xzf - -C ~/ "
+  base64 /tmp/payload.tgz
+  echo "ARCHIVE"
+  tail -n +$((A+1)) ~/SupraOS/supra-bootstrap.sh
+} > /tmp/new.sh && mv /tmp/new.sh ~/SupraOS/supra-bootstrap.sh
 ```
+
+**Verify before committing:** the script must contain exactly ONE
+`base64 -d << 'ARCHIVE'` line, and the line after the final `ARCHIVE` must be
+the user-side tail (`chmod +x ~/.local/bin/*...`). A `tail -n +<fixed number>`
+splice silently re-appends the old payload every time (this produced ten
+stacked copies between Nov 20 and Dec 2 — see NOTES.md).
 
 Deliberately NOT in the tarball (volatile or personal): `~/.config/mozilla`
 (Firefox profile), `~/.config/opencode` except `opencode.jsonc`, gvfs metadata,
@@ -69,8 +86,17 @@ recent-files. Root-side state (Wi-Fi PSKs, hostname, timezone) is not captured.
 - keyd owns the Chromebook top row and the ACPI power button (`power = f13`).
 - Power button opens `~/.local/bin/supra-power-menu`; lid close locks; elogind
   ignores power/lid (see NOTES.md).
+- Package manager is `~/.local/bin/supra-packages` (fuzzel menus around apk);
+  no GUI apk package manager exists in Alpine repos — don't look for one.
 - Lock screen is `~/.local/bin/supra-lock` (patched gtklock 4.0.0), Super+L.
   It needs the runtime package `linux-pam` (in the bootstrap apk list).
+- Notifications are mako (Omarchy-style: black, 2px border, top-right);
+  `notify-send` works, mako docs live in `~/.config/mako/config`.
+- Clipboard history is clipman watched by `wl-paste --watch clipman store`;
+  Super+C opens it in fuzzel (`clipman pick --tool CUSTOM ...`). `clipman
+  store` alone is per-event and exits immediately — the watcher is wl-paste.
+- Bluetooth is bluez (service in default runlevel, AutoEnable=true) with a
+  native waybar module and `~/.local/bin/supra-bluetooth` (fuzzel menu).
 - Build toolchain (gcc, meson, ninja, -dev headers) is NOT installed by
   default to keep the PC lean: `su -c ./dev/deps.sh` before rebuilds.
 - acpid is not used: the power button goes through keyd, so no acpid service.

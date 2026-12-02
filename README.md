@@ -5,40 +5,49 @@
 # SupraOS
 
 A minimal Alpine Linux desktop mod, inspired by [Omarchy](https://github.com/basecamp/omarchy)
-but stripped down to the bone for weak hardware. Built on (and for) a Dell
-Chromebook 12 with a 2-core Celeron and 4 GB of RAM.
+and stripped down to the bone for weak hardware. Built on a Dell Chromebook 12
+with a 2-core Celeron and 4 GB of RAM.
 
 One script, one tarball, one monochrome theme.
 
 ## Philosophy
 
-- **Everything the setup needs lives in one POSIX sh script.** Packages, services,
-  groups, and every dotfile are restored by running a single file.
-- **Nothing you don't need.** No systemd (OpenRC), no display manager (sway from
-  tty1 via `.profile`), no themes, no bling. If it isn't used daily, it isn't installed.
+- **Everything the setup needs lives in one POSIX sh script.** Packages,
+  services, groups and every dotfile are restored by running a single file.
+- **Nothing you don't need.** No systemd, no display manager, no themes, no
+  bling. If it isn't used daily, it isn't installed.
 - **One look.** Black `#000000`, warm off-white `#e8e6df`, 2px square borders,
   zero gaps, DejaVu Sans Mono everywhere.
 
 ## The stack
 
-| Role          | Tool      |
-|---------------|-----------|
-| Compositor    | Sway      |
-| Bar           | Waybar    |
-| Terminal      | foot      |
-| Launcher      | fuzzel    |
-| File manager  | thunar    |
-| Browser       | Firefox   |
-| Screenshots   | grim + slurp + wl-copy |
-| Audio         | PipeWire + WirePlumber |
-| Brightness    | brightnessctl |
-| Lock / idle   | gtklock (patched) + swayidle |
-| Services      | OpenRC + seatd + elogind + dbus |
+| Role            | Tool |
+|-----------------|------|
+| Compositor      | Sway |
+| Bar             | Waybar |
+| Terminal        | foot |
+| Launcher        | fuzzel |
+| File manager    | thunar |
+| Browser         | Firefox (optional at install) |
+| Screenshots     | grim + slurp + wl-copy |
+| Image viewer    | imv |
+| Video / audio   | mpv |
+| Archives        | 7zip |
+| Audio           | PipeWire + WirePlumber |
+| Brightness      | brightnessctl |
+| Locking / login | gtklock 4.0.0 (patched) + swayidle |
+| Notifications   | mako |
+| Clipboard       | clipman + wl-clipboard |
+| Bluetooth       | bluez + bluetoothctl |
+| Wi-Fi           | wpa_supplicant + custom GTK popup |
+| USB drives      | gvfs + udisks2 + polkit |
+| Hotkeys         | keyd (Chromebook top row) |
+| Services        | OpenRC + seatd + elogind + dbus |
 
 ## Install
 
-On a fresh Alpine Linux install (run `setup-alpine` first, create a normal user,
-make sure you know the root password):
+On a fresh Alpine Linux install, run `setup-alpine` first, create a normal
+user, and make sure you know the root password.
 
 ```sh
 wget -O supra-bootstrap.sh https://raw.githubusercontent.com/drive85/SupraOS/main/supra-bootstrap.sh
@@ -46,77 +55,144 @@ chmod +x supra-bootstrap.sh
 ./supra-bootstrap.sh
 ```
 
-Then reboot (or log out and back in) and sway starts on tty1.
+Reboot (or log out and back in) and Sway starts on tty1.
 
 What the script does:
 
-1. Asks two questions: install Firefox? [Y/n] — install OpenCode? [y/N]
-2. Enables the community repository, installs all packages (as root via `su`)
-3. Enables the OpenRC services (udev, seatd, dbus, wpa_supplicant, ...)
-4. Adds your user to the seat/video/input/audio groups
-5. Extracts every config file into your home directory
+1. Asks two questions: install Firefox? `[Y/n]` and install OpenCode? `[y/N]`
+2. Enables the community repository and installs every package (as root via `su`)
+3. Writes the keyd, wpa_supplicant, PAM, polkit and brightness helpers
+4. Enables the OpenRC services and adds the user to the `seat`, `video`,
+   `input` and `audio` groups
+5. Extracts every config file into `$HOME`
+6. Optionally installs OpenCode into `~/.local/bin`
 
-Wi-Fi: click the network icon in the bar. A popup opens under it with the live
-list — connected network first, then strongest to weakest, 8 rows tall and
-scrollable after that. Click or Enter a network to connect (inline password
-when it's a new locked one); click the connected network for its ip, frequency
-and signal, with a disconnect button. Click anywhere outside or press Esc to
-close. Underlying config lives in `wpa_supplicant` (edit
-`/etc/wpa_supplicant/wpa_supplicant.conf` as root). Timezone/hostname/keymap
-come from your `setup-alpine` answers.
+The script is idempotent and safe to re-run. It only works on Alpine.
 
-Lockscreen: Super+L, closing the lid, 10 minutes idle or before sleep. Pure
-black with a clock and date; a single thin box appears once you start typing
-(dots for each character). Hold the eye icon to see the password, let go and
-it hides again. It is gtklock, patched for hold-to-reveal — sources and build
-steps in `dev/lock-app/`. The power button opens the power menu instead of
-cutting power.
+## Using it
+
+### Login and lock screen
+
+There is no display manager. tty1 autologins the user and `.profile` starts
+Sway under `dbus-run-session`. `supra-lock` runs immediately, so the first
+thing you see is the lock screen: pure black, clock and date, and a thin box
+that appears once you start typing (one dot per character). Hold the eye icon
+to reveal the password, release to hide it.
+
+The same patched gtklock locks on Super+L, lid close, 10 minutes idle, and
+before sleep. The patch adds hold-to-reveal and click-away hide. Sources and
+build steps live in `dev/lock-app/`.
+
+### Wi-Fi
+
+Click the network icon in the bar. A popup opens underneath with the live
+list: connected network first, then strongest to weakest, eight rows tall and
+scrolling after that. Enter or click a network to connect, with an inline
+password field for new locked networks. Click the connected network to see its
+IP, frequency and signal, plus a disconnect button. Click outside or press Esc
+to close.
+
+Config lives in `/etc/wpa_supplicant/wpa_supplicant.conf`. There is no
+NetworkManager.
+
+### Bluetooth
+
+The bar shows a Bluetooth icon. Click it for a fuzzel menu that powers the
+adapter on or off, scans for 10 seconds, and connects or disconnects known
+devices. Results are announced through mako notifications. The service starts
+at boot with `AutoEnable=true`.
+
+### Notifications and clipboard
+
+mako shows notifications top-right in the same monochrome style. `notify-send`
+works out of the box.
+
+Clipboard history is stored by clipman. Press Super+C to pick an old entry in
+fuzzel; the watcher is `wl-paste --watch clipman store`, started with the
+session.
+
+### Wallpaper
+
+`supra-wallpaper` opens a fuzzel picker over `~/Pictures/wallpapers`, plus a
+solid-black option. It applies live through `swaymsg` and rewrites the single
+`bg` line in the Sway config, so the choice persists. There is no desktop
+layer and no extra wallpaper daemon beyond `swaybg`.
+
+### Power and boot
+
+The Chromebook power button is remapped through keyd and opens
+`supra-power-menu`: lock, suspend, logout, reboot or shutdown. elogind ignores
+the power key and lid so it does not fight the session.
+
+GRUB is configured for a quiet boot with a SupraOS splash.
+`su -c /usr/local/bin/supra-toggle-boot-logs` switches between the splash and
+verbose boot logs.
 
 ## Keybinds
 
-| Keys              | Action                          |
-|-------------------|---------------------------------|
-| Super+Return      | terminal (foot)                 |
-| Super+Space       | launcher (fuzzel)               |
-| Super+B           | Firefox                         |
-| Super+E           | thunar                          |
-| Super+W           | close window                    |
-| Super+F           | fullscreen                      |
-| Super+Arrows/HJ K; | focus (right is ; since L locks) |
-| Super+Shift+Arrows| move window                     |
-| Super+1..9        | workspaces                      |
-| Super+Shift+1..9  | send window to workspace        |
-| Super+V           | split vertically                |
-| Alt+Tab           | cycle focus                     |
-| Super+S           | screenshot region (copies it)   |
-| Super+Shift+S     | screenshot full screen          |
-| XF86 brightness   | brightness up/down              |
-| XF86 volume       | volume up/down/mute (shown in bar) |
-| Super+L           | lock screen (lockscreen)      |
-| Power button      | power menu (lock/suspend/…)   |
+| Keys                | Action |
+|---------------------|--------|
+| Super+Return        | terminal (foot) |
+| Super+Space         | launcher (fuzzel) |
+| Super+B             | Firefox |
+| Super+E             | thunar |
+| Super+W             | close window |
+| Super+F             | fullscreen |
+| Super+Shift+Space   | toggle floating |
+| Super+H/J/K/;       | focus left/down/up/right |
+| Super+Arrows        | focus left/down/up/right |
+| Super+Shift+Arrows  | move window |
+| Super+1..9          | switch workspace |
+| Super+Shift+1..9    | move window to workspace |
+| Super+V             | split vertically |
+| Alt+Tab             | cycle focus forward |
+| Alt+Shift+Tab       | cycle focus backward |
+| Super+S             | screenshot region (also copied) |
+| Super+Shift+S       | screenshot full screen (also copied) |
+| Super+C             | clipboard history |
+| Super+L             | lock screen |
+| Super+Shift+C       | reload Sway |
+| Super+Shift+E       | exit Sway |
+| XF86 brightness     | brightness down/up |
+| XF86 volume         | volume down/up/mute |
+| Power button        | power menu |
 
-## The Supra menus
+The right focus key is semicolon because Super+L is the lock screen. Volume and
+brightness feedback is shown live in the bar.
 
-Fuzzel also lists these desktop entries (they are plain shell one-liners,
-great templates to steal from):
+## Fuzzel menus
+
+Rendered from hand-made `.desktop` entries in `~/.local/share/applications/`:
 
 - **Trigger** — screenshot region/fullscreen, keybinding cheat-sheet
-- **Setup** — audio mixer, edit sway/waybar/fuzzel config
-- **Power** — lock, suspend, logout, reboot, shutdown (also the power button)
-- **Update** — `apk upgrade` everything
-- **About** — system info summary
+- **Wi-Fi** — open the Wi-Fi popup
+- **Bluetooth** — power, scan, connect and disconnect devices
+- **Wallpaper** — pick a wallpaper or solid black
+- **Packages** — Omarchy-style apk manager
+- **Power** — lock, suspend, logout, reboot, shutdown
+- **Update** — `apk update && apk upgrade`
+
+The package manager is the biggest one: it parses the cached APKINDEX
+(about 28,000 packages) into a fzf TUI with a live `apk info` preview, tab
+multi-select, and install/remove in foot so the password prompt and progress
+are visible. When a package ships no `.desktop` file but does provide a
+terminal binary, it offers to create a launcher for it.
 
 ## Repo layout
 
-- `supra-bootstrap.sh` — the whole OS restore: package list + services + embedded
-  base64 tarball of every config
-- `dev/` — dev environment (skill, build-backups, one-shot setup), plus `wifi-app/` (wifi popup) and `lock-app/` (patched gtklock lockscreen, vendored upstream sources)
-- `NOTES.md` — working notes: audit results, decisions, pending ideas
+- `supra-bootstrap.sh` — the whole restore: package list, root-side setup and
+  the embedded base64 tarball of every config file
+- `dev/` — opencode environment, build backups, `wifi-app/`, `lock-app/`,
+  `deps.sh` and `debloat.sh`
+- `wallpaper/` — boot splash image
+- `NOTES.md` — running session log: audit results, decisions, scrapped ideas
 - `AGENTS.md` — instructions for AI assistants working on this repo
+- `USB_FIX.md` — notes on the USB automount fix
+- `LICENSE`, `logo.jpg`
 
 ## Dev environment (opencode)
 
-Work on SupraOS from any PC, one shot:
+Work on SupraOS from any PC with one command:
 
 ```sh
 git clone https://github.com/drive85/SupraOS.git && cd SupraOS
@@ -126,35 +202,49 @@ git clone https://github.com/drive85/SupraOS.git && cd SupraOS
 Live paths are symlinks into the clone, so new backups and skill edits land in
 the repo and travel with the next push. Details in `dev/README.md`.
 
+The build toolchain (gcc, meson, ninja, `-dev` headers) is deliberately not
+installed: run `su -c ./dev/deps.sh` only when rebuilding `wifi-app` or
+`lock-app`, then remove it again to keep the machine lean. `dev/debloat.sh`
+handles safe system/cache/repo cleanup.
+
 ## Roadmap
 
-Updated dynamically as work lands.
+Kept current as work lands.
 
 | Feature | Progress |
 |---------|----------|
 | Bootstrap/restore — one script, whole OS | 100% |
-| Top bar — battery, calendar, FA7 icons, wifi module | 100% |
-| Wifi popup — click bars, gtk-layer-shell app: live list, 8 rows, inline PSK, info view, click-outside/ESC | 100% |
-| Audio — pipewire/wireplumber, working volume keys and sound | 100% |
-| Lock screen — gtklock: black, box on typing, dots, hold-to-reveal eye; Super+L, lid, idle | 100% |
-| Power menu — power button opens lock/suspend/logout/reboot/shutdown | 100% |
-| Setup menu — working entries only (dead Wi-Fi entry removed) | 100% |
+| Top bar — workspace, clock, Wi-Fi, Bluetooth, volume, backlight, battery | 100% |
+| Wi-Fi popup — gtk-layer-shell app, live list, inline PSK, info, click-outside/Esc | 100% |
+| Audio — PipeWire/WirePlumber, working volume keys | 100% |
+| Lock screen / graphical login — patched gtklock, hold-to-reveal | 100% |
+| Power menu — lock/suspend/logout/reboot/shutdown on the power button | 100% |
+| Package manager — fzf TUIs with preview, multi-select install/remove | 100% |
+| Wallpaper — native sway bg + fuzzel picker | 100% |
+| Notifications — mako, monochrome, top-right | 100% |
+| Clipboard — clipman history in fuzzel on Super+C | 100% |
+| Bluetooth — bluez service, waybar icon, fuzzel menu | 100% |
 | keyd — Chromebook top-row remap (brightness/volume/media) | 100% |
-| Image / Video viewer — imv + mpv | 100% |
-| Text editor — vim | 100% |
+| Image / video viewer — imv + mpv | 100% |
+| Text editor — not chosen yet (vim removed) | 0% |
+| Installer image / ISO — researched, not built | 0% |
 
 ## Known quirks
 
-Honest list (kept in `NOTES.md` with full detail):
+Honest list, with detail in `NOTES.md`:
 
-- No volume/brightness OSD overlay: feedback is live in the bar (volume and
-  backlight modules). SwayOSD was rejected as a Rust/GTK4 daemon on this
-  hardware.
-- The wifi popup opens on click only: waybar custom modules have no hover
+- No on-screen volume or brightness overlay: feedback is live in the bar.
+  SwayOSD was rejected as a Rust/GTK4 daemon on this hardware.
+- The Wi-Fi popup opens on click only; waybar custom modules have no hover
   event. The click that dismisses it is swallowed, like any popup menu.
-- The bootstrap restores configs and packages, but not personal data: Firefox
-  profile, Wi-Fi passwords, and (optionally-installed) OpenCode binary are yours
-  to bring back.
+- There is no text editor installed right now. Config edits fall back to
+  BusyBox `vi`; a real editor will be picked later.
+- The bootstrap restores configs and packages, not personal data: Firefox
+  profile, Wi-Fi passwords and the optional OpenCode binary are yours to bring
+  back.
+- The polkit rule hardcodes user `erick` and the script assumes the repo is at
+  `~/SupraOS`. Both need templating before this can be distributed as an
+  installer.
 
 ## License
 

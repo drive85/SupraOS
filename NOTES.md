@@ -2,6 +2,95 @@
 
 Reviewed: Nov 16 2026 (day 1 build, running on Dell Chromebook 12)
 
+## Package manager + bootstrap tarball fix (Nov 30 2026)
+
+- No visual apk package manager exists for Alpine: PackageKit is unpackaged,
+  gnome-software is built with `-Dpackagekit=false` and has no apk plugin
+  (APKBUILD checked — only flatpak/sysupdate plugins, plus a fwupd dep),
+  discover/octopi/pamac/synaptic/gslapt don't speak apk. So `supra-packages`
+  was built instead: fuzzel menus, zero new packages.
+  - Search & Install: cached APKINDEX tarballs parsed with awk into
+    `name | description` (28,661 entries), fuzzel fuzzy-filters, Yes/No
+    confirm, then `foot -e doas apk add <pkg>` so the password prompt and
+    apk progress are visible. BusyBox tar gotcha: `tar -xzOf a*.tar.gz APKINDEX`
+    only reads the FIRST archive — loop the glob.
+  - Remove: `/etc/apk/world` names joined with descriptions from
+    `/lib/apk/db/installed` (P:/T: awk), same confirm + `doas apk del`.
+  - Refresh Index: `doas apk update` in foot.
+  - Entry: supra-packages.desktop. First version used plain
+    `Exec=supra-packages` and "did nothing": the sway session has NO
+    ~/.local/bin in PATH — .profile `exec`s dbus-run-session sway on line 1,
+    before the PATH export on line 2 can run. fuzzel execvp finds nothing and
+    spawns silently fail (no syslog trace). All the older entries work only
+    because they use `Exec=sh -c '~/.local/bin/...'` (absolute path; the
+    desktop-file-validate warnings about `~`/quotes are cosmetic). Fixed both
+    ways: entry now uses the sh -c absolute-path convention, AND .profile
+    exports PATH before the tty1 exec line (takes effect on next login).
+    fuzzel gotcha: single-instance lock — a nested `fuzzel --dmenu` fails with
+    "failed to acquire lock" if the parent launcher hasn't exited yet (rare
+    race; seen in /var/log/messages history).
+- Reworked supra-packages to Omarchy's package UX (behaviour copied from
+  omarchy-pkg-install/omarchy-pkg-remove): fuzzel menu hands off to foot
+  running fzf TUIs — multi-select (tab), live preview via `apk info {1}`
+  (works for uninstalled packages from the cached index), green pointer for
+  install / red for remove, alt-p toggles the info pane. Selected names go to
+  `doas apk add/del` in the same terminal; password + progress visible. After a
+  successful remove, matching hand-made launchers in ~/.local/share/applications
+  (<pkg>.desktop, e.g. the old vim.desktop) are deleted and their line pruned
+  from the fuzzel cache file (~/.cache/fuzzel) so no dead entries linger.
+  supra-packages is self-re-entering: no-arg = fuzzel menu, install/remove/
+  refresh = TUI modes (keeps quoting sane for foot -e). Cost: fzf pulls 7
+  packages (~15MB, incl. perl via fzf-bash-plugin install_if=bash); no
+  daemons. mako is not installed, so done-feedback stays in the terminal.
+- Launcher cleanup: removed the caja chain (engrampa + caja + all MATE bits,
+  36 packages — nothing required them, thunar stays the file manager, 7zip
+  handles archives; engrampa dropped from the bootstrap apk list). Hidden
+  launcher entries via NoDisplay (survives upgrades, keeps mime
+  associations): local supra-about/supra-setup/imv/mpv desktops got the line
+  appended; system foot-server, footclient, xfce4-about, thunar-settings,
+  imv-dir are masked by minimal NoDisplay stubs of the same desktop-file-id
+  in ~/.local/share/applications (first file per id wins). Delete the stub /
+  the NoDisplay line to bring an entry back. Payload now ships ALL of
+  ~/.local/share/applications/*.desktop (not just supra-*).
+- Clutter audit (Dec 1): removed fuse (orphan), zip+unzip (7zip covers them);
+  dropped from the bootstrap apk list. Set NO_AT_BRIDGE=1 in .profile to stop
+  GTK spawning at-spi daemons (~10MB, 2 processes; takes effect per app from
+  next login). Kept by choice: gvfs+udisks2+polkit (USB automount) and
+  openssh (SSH access). ntpd/crond/dbus/keyd/seatd services all earn their
+  place.
+- Trackpad right-click fix (Dec 1): "right-click doesn't work in thunar" was
+  not thunar — sway set `click_method clickfinger` (two-finger click =
+  right-click, corner click = nothing). Changed to `click_method button_areas`
+  (bottom-right corner = right-click, Windows/ChromeOS style; two-finger click
+  = middle). libinput on Alpine has the driver built in — no extra driver
+  needed. Note: thunar-archive-plugin+xarchiver were installed and reverted
+  during the wrong diagnosis; bootstrap line kept clean.
+- Wallpapers (Dec 1): native sway only — swaybg (was not a hard sway dep,
+  added to apk list) renders `output * bg <img> fill`; no desktop/icons layer,
+  no extra daemons beyond swaybg holding the image. supra-wallpaper: fuzzel
+  picker over ~/Pictures/wallpapers (+ "Black" = solid_color), applies live
+  via swaymsg and persists by rewriting the single bg line in the sway config
+  (keeps a rolling config.bak). Boot default stays solid black until a pick.
+  One Sway sample wallpaper seeded into the folder.
+- Launchers on install (Dec 1): after a successful `apk add`, supra-packages
+  decides per package — ships a .desktop (grep apk info -L) → nothing to do;
+  has usr/bin or usr/sbin executables but no .desktop → asks [y/N] and creates
+  ~/.local/share/applications/<binary>.desktop with `Exec=foot -e <binary>`
+  (Comment from apk info -d); libraries/fonts/data → skipped silently. Remove
+  cleanup also deletes launchers whose Exec matches the removed package.
+- Bar icons (Dec 2): pulseaudio `format-muted` was " {volume}%" (no glyph) →
+  now "\uf026 {volume}%" (FA volume-off). Battery had no icons at all (only
+  " {capacity}%") → format-icons f244..f240 (empty→full), \uf0e7 bolt for
+  charging/plugged; warning/critical keep {icon} so the red CSS still applies.
+  All codepoints verified present in Font Awesome 7 Free via fc-list charset.
+- Bootstrap tarball was BROKEN: the base64 payload sat AFTER the `ARCHIVE`
+  heredoc terminator (empty heredoc, loose 102KB line that runs as a command
+  and fails) — a re-run would have restored nothing. Also stale: missing
+  supra-debloat; pcmanfm/libfm configs listed in AGENTS.md never existed
+  (thunar is the file manager). Rebuilt the payload from live $HOME (40
+  entries), fixed the heredoc, round-trip diff (script → base64 -d → tar -x
+  → diff vs live) is clean. Backup: opencode/build-backups/supra-bootstrap-20261130-124016.
+
 ## Sway config warning fixed (Nov 18 2026)
 
 - The bar showed "There are errors in your config file": Mod4+l was bound twice.
@@ -450,3 +539,59 @@ Previous heavy options removed:
 - p7zip kept only if needed, otherwise 7zip suffices.
 
 Verified: `which engrampa` → /usr/bin/engrampa
+
+## Notifications, clipboard, Bluetooth (Dec 2 2026)
+
+Notifications — mako 1.11 (Omarchy-inspired config, SupraOS theme): black
+#000000f2, off-white text, 2px square border, DejaVu Sans Mono 10, top-right,
+6s timeout. `libnotify` provides notify-send. Started from sway config:
+`exec sh -c 'pgrep mako >/dev/null || exec mako'` (sway does NOT re-run exec
+lines on `swaymsg reload`, only at session start, so start it manually if it
+was down before the config gained the line).
+Note: BusyBox `pgrep -x` failed to match `mako` here; plain `pgrep` works.
+
+Clipboard — clipman 1.6.2 + wl-clipboard. The watcher is
+`wl-paste --watch clipman store`; `clipman store` on its own is per-event and
+exits 0 immediately (first guess at the architecture). Sway exec guards it
+with `pgrep -f "wl-paste --watch clipman"`. Super+C runs
+`clipman pick --tool CUSTOM --tool-args "fuzzel --dmenu --prompt=Clipboard"`.
+History: ~/.local/share/clipman.json (persistent, 15 items).
+
+Bluetooth — bluez 5.86 + bluez-openrc + bluez-btmgmt (bluetoothctl), service
+in default runlevel, `AutoEnable=true` uncommented in /etc/bluetooth/main.conf
+so the adapter powers on at boot. Hardware: hci0 90:2E:1C:59:F3:52.
+Waybar native bluetooth module (FA f293, dimmed #3a3a3a when disabled) —
+on-click runs `supra-bluetooth`: fuzzel menu with power on/off, scan (10s
+bluetoothctl --timeout), connect/disconnect known devices; results announced
+via notify-send (first real consumer of mako).
+
+Waybar module gotcha: 0.11.0's bluetooth placeholders are {num_connections},
+NOT {num_connected_devices}. An unknown fmt arg throws "argument not found" at
+startup and takes the whole bar down — check src/modules/bluetooth.cpp of the
+exact release, not the docs/wiki.
+
+### Bootstrap payload corruption fixed (same date)
+
+Root cause: the payload splice used `tail -n +<fixed line>` which started
+INSIDE the old payload instead of after its `ARCHIVE` line, so every rebuild
+re-appended the previous payload. By Dec 2 supra-bootstrap.sh had TEN stacked
+payloads (13,895 lines, mock ARCHIVE markers at 1609/2991/.../13881). `sh -n`
+still passed because base64 text parses as shell words; at runtime `set -e`
+aborts on the first garbage command, so opencode install + final message never
+ran (dotfiles were restored by the first heredoc, masking it). Present since
+the Nov 20 build.
+Fix: keep head 1..marker-1, fresh payload, ONE ARCHIVE, then the real tail
+(after the LAST ARCHIVE). New file: 1,638 lines, one marker, tail starts at
+`chmod +x ~/.local/bin/*`. Correct procedure is now in AGENTS.md.
+
+## Text editor removed, README rewritten (Dec 2 2026)
+
+- vim was never installed on the live system (`vi` is BusyBox). Removed `vim`
+  from the bootstrap apk list and dropped the stale `text/*=vim.desktop`
+  defaults from `~/.config/mimeapps.list`; a text editor will be chosen later.
+- README rewritten from scratch to match the current stack (mako, clipman,
+  bluez, imv/mpv, 7zip, patched gtklock login, native wallpaper, package
+  manager, debloat). Text editor is roadmap 0% until a replacement is picked.
+- Backup: `~/opencode/build-backups/vim-removal-20261202-145450/`.
+- Payload unchanged: mimeapps.list is not part of the embedded tarball, so only
+  the live file changed; the apk-list edit does not require a payload refresh.
