@@ -98,7 +98,10 @@ recent-files. Root-side state (Wi-Fi PSKs, hostname, timezone) is not captured.
   Super+C opens it in fuzzel (`clipman pick --tool CUSTOM ...`). `clipman
   store` alone is per-event and exits immediately — the watcher is wl-paste.
 - Bluetooth is bluez (service in default runlevel, AutoEnable=true) with a
-  native waybar module and `~/.local/bin/supra-bluetooth` (fuzzel menu).
+  native waybar module and `~/.local/bin/supra-bluetooth`, a toggle that opens
+  `~/.local/bin/supra-bluetooth-app`. That is a native GTK3 + gtk-layer-shell
+  popup anchored top-right under the bar with the same window/CSS/margins as
+  the Wi-Fi popup (source in `dev/bt-app/`; no notifications, no tooltip).
 - Build toolchain (gcc, meson, ninja, -dev headers) is NOT installed by
   default to keep the PC lean: `su -c ./dev/deps.sh` before rebuilds.
 - acpid is not used: the power button goes through keyd, so no acpid service.

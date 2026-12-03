@@ -627,3 +627,56 @@ Fix: keep head 1..marker-1, fresh payload, ONE ARCHIVE, then the real tail
   `~/opencode/build-backups/capitaine-20261202-150645/`.
 - The user-local copy and system package may coexist after `apk add`; XDG
   prefers the user copy, and the package covers fresh installs.
+
+## Bluetooth popup anchored under the bar (Dec 2 2026)
+
+- The Bluetooth icon used to open fuzzel in the middle of the screen, unlike
+  the Wi-Fi popup. Since no build toolchain is installed, avoided a second GTK
+  app and used fuzzel's native layer-shell anchoring instead:
+  `--anchor=top-right --x-margin=0 --y-margin=4` (layer margins are relative to
+  the usable area below the 28px bar, matching the Wi-Fi popup's margin 4; a
+  screenshot confirmed the Wi-Fi popup's top starts at y=32) with the existing
+  SupraOS fuzzel theme (black, 2px border, no radius, mono).
+- Tuned to match the Wi-Fi list: `--hide-prompt --lines=8 --width=30
+  --vertical-pad=4`, and white invert selection
+  (`--selection-color=e8e6dfff --selection-text-color=000000ff
+  --selection-match-color=000000ff`). Screenshot-verified: same width (~260px)
+  and top y=32 as the Wi-Fi popup. Behavior (power, scan,
+  connect/disconnect, Esc/click-outside) is unchanged.
+- README/AGENTS updated to say bar-anchored popup. Payload refreshed for
+  `~/.local/bin/supra-bluetooth`. Backup:
+  `~/opencode/build-backups/bluetooth-popup-20261202-151424/`.
+
+## Bluetooth notifications and tooltip removed (Dec 2 2026)
+
+- Dropped every `notify-send` from `supra-bluetooth` (power, scan,
+  connect/disconnect, failures). The menu is now silent; no mako popups.
+- Disabled the Bluetooth bar icon tooltip with `"tooltip": false` in the
+  waybar module (same option the backlight module already uses), removing the
+  controller/device text on hover. Config validated by running a throwaway
+  waybar instance, then reloaded with `SIGUSR2`.
+- README updated (no more "results announced through mako"). Payload refreshed
+  for the script + waybar config. Backup:
+  `~/opencode/build-backups/bt-clean-20261202-152656/`.
+
+## Bluetooth popup rebuilt as a native GTK app (Dec 2 2026)
+
+- Fuzzel could not match the Wi-Fi popup closely enough (font/row sizing and
+  padding differed), so the Bluetooth menu is now a small GTK3 +
+  gtk-layer-shell app derived from `dev/wifi-app`: same overlay layer, top
+  margin 4, right margin 0, 240px frame / 260px scroll, 8 rows of 22px, 2px
+  `#e8e6df` border, black background, 12px DejaVu Sans Mono, white invert
+  selection. Source: `dev/bt-app/bt-app.c`; build with `./dev/bt-app/build.sh`.
+- `~/.local/bin/supra-bluetooth` is now just a toggle: if the app's pidfile
+  (`~/.cache/supra-bluetooth/app.pid`) points at a live
+  `supra-bluetooth-app` process it kills it, otherwise it `setsid`-launches the
+  app. The pid is written before `gtk_init` to avoid a startup race. A stale
+  pidfile is ignored unless `/proc/<pid>/cmdline` names the app (never kill a
+  recycled pid).
+- Installed the build toolchain with `su -c ./dev/deps.sh` (gcc, gtk+3.0-dev,
+  gtk-layer-shell-dev all verified via `pkg-config`). apk reported
+  `1 error`: `python3-3.14.10-r2` failed extracting
+  `usr/lib/python3.14/email/_parseaddr.py: Connection aborted`; the C build and
+  runtime packages were unaffected. Remove the toolchain afterwards as usual.
+- README/AGENTS/dev README updated. Backup:
+  `~/opencode/build-backups/bt-native-20261202-155938/`.

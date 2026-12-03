@@ -1,0 +1,13 @@
+#!/bin/sh
+# SupraOS bluetooth bar toggle: close the popup if open, else open it.
+D=$HOME/.cache/supra-bluetooth
+P=$D/app.pid
+if [ -s "$P" ]; then
+  pid=$(cat "$P")
+  if [ -n "$pid" ] && grep -q 'supra-bluetooth-app' "/proc/$pid/cmdline" 2>/dev/null; then
+    kill "$pid"
+    exit 0
+  fi
+fi
+setsid ~/.local/bin/supra-bluetooth-app >/dev/null 2>&1 &
+exit 0

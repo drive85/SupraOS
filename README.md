@@ -99,10 +99,12 @@ NetworkManager.
 
 ### Bluetooth
 
-The bar shows a Bluetooth icon. Click it for a fuzzel menu that powers the
-adapter on or off, scans for 10 seconds, and connects or disconnects known
-devices. Results are announced through mako notifications. The service starts
-at boot with `AutoEnable=true`.
+The bar shows a Bluetooth icon. Click it for a popup anchored under the bar,
+positioned and themed exactly like the Wi-Fi menu (a small native GTK3 app
+sharing the same window, CSS and margins; source in `dev/bt-app/`). It powers
+the adapter on or off, scans for 10 seconds, and connects or disconnects known
+devices. The bar icon has no tooltip. The service starts at boot with
+`AutoEnable=true`.
 
 ### Notifications and clipboard
 
@@ -189,8 +191,8 @@ terminal binary, it offers to create a launcher for it.
 
 - `supra-bootstrap.sh` — the whole restore: package list, root-side setup and
   the embedded base64 tarball of every config file
-- `dev/` — opencode environment, build backups, `wifi-app/`, `lock-app/`,
-  `deps.sh` and `debloat.sh`
+- `dev/` — opencode environment, build backups, `wifi-app/`, `bt-app/`,
+  `lock-app/`, `deps.sh` and `debloat.sh`
 - `wallpaper/` — boot splash image
 - `NOTES.md` — running session log: audit results, decisions, scrapped ideas
 - `AGENTS.md` — instructions for AI assistants working on this repo
@@ -210,9 +212,9 @@ Live paths are symlinks into the clone, so new backups and skill edits land in
 the repo and travel with the next push. Details in `dev/README.md`.
 
 The build toolchain (gcc, meson, ninja, `-dev` headers) is deliberately not
-installed: run `su -c ./dev/deps.sh` only when rebuilding `wifi-app` or
-`lock-app`, then remove it again to keep the machine lean. `dev/debloat.sh`
-handles safe system/cache/repo cleanup.
+installed: run `su -c ./dev/deps.sh` only when rebuilding `wifi-app`,
+`bt-app` or `lock-app`, then remove it again to keep the machine lean.
+`dev/debloat.sh` handles safe system/cache/repo cleanup.
 
 ## Roadmap
 
@@ -230,7 +232,7 @@ Kept current as work lands.
 | Wallpaper — native sway bg + fuzzel picker | 100% |
 | Notifications — mako, monochrome, top-right | 100% |
 | Clipboard — clipman history in fuzzel on Super+C | 100% |
-| Bluetooth — bluez service, waybar icon, fuzzel menu | 100% |
+| Bluetooth — bluez service, waybar icon, bar-anchored popup | 100% |
 | keyd — Chromebook top-row remap (brightness/volume/media) | 100% |
 | Image / video viewer — imv + mpv | 100% |
 | Text editor — Mousepad, default for text files | 100% |
